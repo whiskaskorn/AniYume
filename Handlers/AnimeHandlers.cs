@@ -11,23 +11,35 @@ public class AnimeHandler
 {
     public static async Task<IResult> GetAll(AppDbContext db, [AsParameters] QueryParametersDTO dto)
     {
-        var page = Math.Max(dto.Page, 1);
-        var pageSize = Math.Clamp(dto.PageSize, 1, 50);
+        var page = Math.Max(dto.Page,1);
+        var pageSize = Math.Clamp(dto.PageSize,1,50);
 
-        var query = db.Animes.AsQueryable();
-
+        var queryAnime = db.Animes.AsQueryable();
         if (!string.IsNullOrWhiteSpace(dto.Search))
         {
             var search = dto.Search.ToLower();
-            query = query.Where(a => a.Name!.ToLower().Contains(search));
+            queryAnime = queryAnime.Where(a => a.Name!.ToLower().Contains(search));
         }
 
-        var anime = await query
+        if (!string.IsNullOrWhiteSpace(dto.Genre))
+        {
+            var genre = dto.Genre.ToLower();
+            var query = queryAnime.Where(g => g.Genres.Contains(genre));
+        }
+
+        var anime = await queryAnime
         .OrderBy(a => a.Id)
         .Skip((page - 1) * pageSize)
         .Take(pageSize)
+        .Select(a => new AnimeGetDTO
+        {
+            Id = a.Id,
+            Name = a.Name,
+            Description = a.Description,
+            Genres = a.Genres,
+            ReleaseDate = a.ReleaseDate
+        })
         .ToListAsync();
-        
         return Results.Ok(anime);
     }
 
