@@ -7,4 +7,5 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 {
     public DbSet<User> Users { get; set; }
     public DbSet<Anime> Animes { get; set; }
+    public DbSet<RefreshToken> RefreshTokens { get; set; }
 }

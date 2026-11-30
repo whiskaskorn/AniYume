@@ -142,9 +142,20 @@ public class UserHandler
             return Results.BadRequest("Неправильна пошта або пароль!");
         }
 
-        var jwtToken = jwtHandler.GenerateToken(user);
-        
-        return Results.Ok(jwtToken);
+        var jwtAccessToken = jwtHandler.GenerateAccessToken(user);
+        var jwtRefreshTokenString = jwtHandler.GenerateRefreshToken();
+
+        var jwtRefreshToken = new RefreshToken
+        {
+            Token = jwtRefreshTokenString,
+            UserId = user.Id,
+            ExpiresOnUtc = DateTime.UtcNow.AddDays(7)
+        };
+
+        db.RefreshTokens.Add(jwtRefreshToken);
+        await db.SaveChangesAsync();
+
+        return Results.Ok($"AccessToken: {jwtAccessToken} RefreshToken: {jwtRefreshTokenString}" );
     }
 
     public static async Task<IResult> Put(UserPutDTO dto,IValidator<UserPutDTO> validator,ClaimsPrincipal claimsUser,BcryptHandler bcryptHandler, AppDbContext db,IConfiguration configuration)

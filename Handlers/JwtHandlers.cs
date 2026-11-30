@@ -1,7 +1,13 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.IO.Compression;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
+using Data;
+using DTOs;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Models;
 
@@ -19,7 +25,7 @@ public class JwtHandler
     {
         return _configuration.GetValue<string>("ApiKeys:JwtSecretKey") ?? throw new InvalidOperationException("Не задано JwtSecretKey!");
     }
-    public string GenerateToken(User user)
+    public string GenerateAccessToken(User user)
     {
         var jwtSecretKey = tokenSearch();
         List<Claim> claims = new List<Claim>
@@ -39,6 +45,10 @@ public class JwtHandler
         return new JwtSecurityTokenHandler().WriteToken(jwtToken);
     }
     
+    public string GenerateRefreshToken()
+    {
+        return Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+    }
     public void ConfigureToken(IServiceCollection serviceCollection)
     {
         var jwtSecretKey = tokenSearch();
@@ -55,5 +65,27 @@ public class JwtHandler
                 };
             }
         );
+    }
+
+    public async Task<IResult> UpdateTokens(AppDbContext db,RefreshTokenDTO dtoToken)
+    {
+        if (string.IsNullOrWhiteSpace(dtoToken.RefreshToken))
+        {
+            return Results.BadRequest("RefreshToken не передано!");
+        }
+        
+        var refreshTokenFromDb = await db.RefreshTokens.FirstOrDefaultAsync(t => t.Token == dtoToken.RefreshToken);
+        if(refreshTokenFromDb == null || refreshTokenFromDb.ExpiresOnUtc < DateTime.UtcNow)
+        {
+            return Results.BadRequest("Неправильний токен або термін придатності вийшов. Залогіньтесь знову!");
+        }
+        var user = await db.Users.FirstOrDefaultAsync(a => a.Id == refreshTokenFromDb.UserId);
+        
+        string jwtAccessToken = GenerateAccessToken(user!);
+        refreshTokenFromDb.Token = GenerateRefreshToken();
+        refreshTokenFromDb.ExpiresOnUtc = DateTime.UtcNow.AddDays(7);
+        await db.SaveChangesAsync();
+
+        return Results.Ok($"AccessToken: {jwtAccessToken} RefreshToken: {refreshTokenFromDb.Token}" );
     }
 }

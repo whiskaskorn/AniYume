@@ -1,3 +1,5 @@
+using Data;
+using DTOs;
 using Handlers;
 using Models;
 
@@ -16,6 +18,7 @@ public static class MapEndpoints
         authGroup.MapPost("/login",UserHandler.Login);
         userGroup.MapPut("/me",UserHandler.Put);
         userGroup.MapDelete("/me",UserHandler.Delete);
+        userGroup.MapPost("/refreshToken",(JwtHandler jwtHandler,AppDbContext db,RefreshTokenDTO TokenDTO) => jwtHandler.UpdateTokens(db,TokenDTO)).AllowAnonymous();
     }
 
     public static void MapAnimeEndpoints(WebApplication app)
