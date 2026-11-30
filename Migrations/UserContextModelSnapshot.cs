@@ -55,6 +55,9 @@ namespace AniYume.Api.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("CodeEndUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int?>("CodeForConfirmEmail")
                         .HasColumnType("integer");
 
@@ -63,6 +66,15 @@ namespace AniYume.Api.Migrations
 
                     b.Property<string>("HashPassword")
                         .HasColumnType("text");
+
+                    b.Property<DateTime?>("LockoutEndUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("NumberOfAttemptsCode")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("NumberOfAttemptsLogin")
+                        .HasColumnType("integer");
 
                     b.PrimitiveCollection<string[]>("Roles")
                         .HasColumnType("text[]");

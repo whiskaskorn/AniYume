@@ -24,7 +24,7 @@ public class AnimeHandler
         if (!string.IsNullOrWhiteSpace(dto.Genre))
         {
             var genre = dto.Genre.ToLower();
-            var query = queryAnime.Where(g => g.Genres.Contains(genre));
+            queryAnime = queryAnime.Where(g => g.Genres.Contains(genre));
         }
 
         var anime = await queryAnime

@@ -106,12 +106,34 @@ public class UserHandler
             return Results.ValidationProblem(validationResult.ToDictionary());
         }
         
-        var user = await db.Users.FirstOrDefaultAsync(x => x.Email == dto.Email && x.CodeForConfirmEmail == dto.Code);
+        var user = await db.Users.FirstOrDefaultAsync(x => x.Email == dto.Email);
         if(user == null)
         {
-            return Results.BadRequest("Неправильна пошта чи код!");
+            return Results.BadRequest("Неправильна пошта!");
         }
 
+        if(user.CodeEndUtc > DateTime.UtcNow)
+        {
+            return Results.BadRequest("Через неправильний код спроби закінчились. Спробуйте пізніше!");
+        }
+        
+        if(user.CodeForConfirmEmail != dto.Code)
+        {
+            user.NumberOfAttemptsCode++;
+
+            if(user.NumberOfAttemptsCode >= 10)
+            {
+                user.CodeEndUtc = DateTime.UtcNow.AddMinutes(5);
+                user.NumberOfAttemptsCode = 0;
+                await db.SaveChangesAsync();
+                return Results.BadRequest("Неправильний код! Спроби закінчились. Спробуйте пізніше!");
+            }
+            await db.SaveChangesAsync();
+            return Results.BadRequest("Неправильний код!");
+        }
+
+        user.CodeEndUtc = null;
+        user.NumberOfAttemptsCode = 0;
         user.isExsistsEmail = true;
         user.CodeForConfirmEmail = null;
         await db.SaveChangesAsync();
@@ -130,6 +152,7 @@ public class UserHandler
         if(user == null)
         {
             return Results.BadRequest("Неправильна пошта або пароль!");
+            
         }
 
         if (user.isExsistsEmail == false)
@@ -137,10 +160,30 @@ public class UserHandler
             return Results.BadRequest("Для початку підтвердіть пошту!");
         }
 
+
+        if(user.LockoutEndUtc > DateTime.UtcNow)
+        {
+            return Results.BadRequest("Через неправильний пароль спроби закінчились. Спробуйте пізніше!");
+        }
+
         if(!bcryptHandler.VerifyHashPass(dto.Password!, user.HashPassword!))
         {
-            return Results.BadRequest("Неправильна пошта або пароль!");
+            user.NumberOfAttemptsLogin++;
+            if(user.NumberOfAttemptsLogin >= 5)
+            {
+                user.LockoutEndUtc = DateTime.UtcNow.AddMinutes(15);
+                user.NumberOfAttemptsLogin = 0;
+                await db.SaveChangesAsync();
+
+                return Results.BadRequest("Неправильний пароль! Спроби закінчились. Спробуйте пізніше!");
+            }
+            await db.SaveChangesAsync();
+            
+            return Results.BadRequest("Неправильний пароль!");
         }
+
+        user.NumberOfAttemptsLogin = 0;
+        user.LockoutEndUtc = null;
 
         var jwtAccessToken = jwtHandler.GenerateAccessToken(user);
         var jwtRefreshTokenString = jwtHandler.GenerateRefreshToken();
